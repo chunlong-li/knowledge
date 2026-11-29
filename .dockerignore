@@ -1,7 +1,7 @@
 .git
 node_modules
 frontend/node_modules
-data
+/data
 系统备份
 *.tar.gz
 *.zip
