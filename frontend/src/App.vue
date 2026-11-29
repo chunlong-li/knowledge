@@ -26,6 +26,7 @@
                 {{ modeInfo.mode === 'integrated' ? '族谱集成' : '独立运行' }}
               </el-tag>
             </div>
+            <div class="kb-pop-item" @click="go('/dict')"><el-icon><Reading /></el-icon>中华字典</div>
             <template v-if="canManage">
               <div class="kb-pop-item" @click="go('/users')"><el-icon><User /></el-icon>账号管理</div>
               <div class="kb-pop-item" @click="go('/update')"><el-icon><Upload /></el-icon>系统更新</div>
@@ -85,7 +86,10 @@
 
       <router-view v-else :key="$route.fullPath" />
     </main>
-    <SponsorFab />
+    <!-- 赞助按钮/弹窗只在登录后出现：未登录的登录页不显示、也不判定弹窗 -->
+    <SponsorFab v-if="me" />
+    <!-- 正文选中字/词后的浮动菜单（目前只有「词典」） -->
+    <SelectionMenu v-if="me" />
 
     <!-- 修改密码对话框 -->
     <el-dialog v-model="showPwdDialog" title="修改密码" width="380px" :close-on-click-modal="false">
@@ -111,6 +115,7 @@
 <script setup>
 import { ref, onMounted, provide, computed, watch } from 'vue'
 import SponsorFab from './components/SponsorFab.vue'
+import SelectionMenu from './components/SelectionMenu.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api, { login as apiLogin, getMode, clearToken } from './api'

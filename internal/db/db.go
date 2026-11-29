@@ -133,6 +133,14 @@ func (d *DB) migrate() error {
 			role TEXT DEFAULT '超级管理员',
 			created_at TEXT DEFAULT (datetime('now','localtime'))
 		)`,
+		// 按账号记的「一次性」标记（如：赞助弹窗每个账号只自动弹一次）
+		// user_key = 来源:用户ID（zupu:12 / local:3），换浏览器、换设备仍算同一账号
+		`CREATE TABLE IF NOT EXISTS kb_user_flags (
+			user_key TEXT NOT NULL,
+			flag TEXT NOT NULL,
+			updated_at TEXT DEFAULT (datetime('now','localtime')),
+			PRIMARY KEY (user_key, flag)
+		)`,
 		`CREATE INDEX IF NOT EXISTS idx_kb_entries_cat ON kb_entries(category_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_kb_entries_status ON kb_entries(status)`,
 	}

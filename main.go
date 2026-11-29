@@ -5,6 +5,7 @@ import (
 
 	"knowledge/internal/config"
 	"knowledge/internal/db"
+	"knowledge/internal/dict"
 	"knowledge/internal/handler"
 	"knowledge/internal/router"
 )
@@ -17,7 +18,7 @@ func main() {
 	}
 	defer database.Close()
 
-	h := &handler.Handler{DB: database, Cfg: cfg}
+	h := &handler.Handler{DB: database, Cfg: cfg, Dict: dict.Open(), Words: dict.OpenWords(cfg.DataDir)}
 	r := router.Setup(cfg, h)
 	handler.StartZupuSync(h) // 后台定时同步族谱内容（族谱不在线时自动跳过）
 

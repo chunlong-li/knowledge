@@ -7,6 +7,7 @@ import (
 	"knowledge/internal/auth"
 	"knowledge/internal/config"
 	"knowledge/internal/db"
+	"knowledge/internal/dict"
 
 	"github.com/gin-gonic/gin"
 )
@@ -15,6 +16,8 @@ import (
 type Handler struct {
 	DB    *db.DB
 	Cfg   *config.Config
+	Dict  *dict.Store     // 中华字典·汉字（内嵌数据，懒加载）
+	Words *dict.WordStore // 中华字典·词语/成语（内嵌数据，懒导入 dict.db）
 	probe probeState
 }
 
@@ -29,7 +32,7 @@ func (h *Handler) Health(c *gin.Context) {
 		"version":      h.Cfg.Version,
 		"mode":         h.currentMode(), // standalone | integrated
 		"since":        h.deployedAt(),
-		"capabilities": []string{"library", "search"}, // 预留：library/library-lend/craft/ai
+		"capabilities": []string{"library", "search", "dict"}, // dict=中华字典（1.2.0.1125.2 起）
 	})
 }
 
@@ -87,6 +90,7 @@ func (h *Handler) Auth() gin.HandlerFunc {
 			c.Set("user_name", "访客")
 			c.Set("role", "超级管理员")
 			c.Set("tenant", "default")
+			c.Set("user_source", "dev")
 			c.Next()
 			return
 		}
@@ -99,6 +103,7 @@ func (h *Handler) Auth() gin.HandlerFunc {
 		c.Set("user_name", cl.Name)
 		c.Set("role", cl.Role)
 		c.Set("tenant", cl.Tenant)
+		c.Set("user_source", cl.Src) // 来源：zupu / local；族谱注入的老令牌为空，由调用方按运行模式兜底
 		c.Next()
 	}
 }

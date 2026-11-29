@@ -41,7 +41,7 @@ func Load() *Config {
 	appDir := getEnv("KB_APP_DIR", dataDir+"/runtime")
 	return &Config{
 		AppName:    getEnv("KB_APP_NAME", "传承服务器"),
-		Version:    getEnv("KB_VERSION", "1.2.0.1007.1"),
+		Version:    getEnv("KB_VERSION", "1.2.1"),
 		Port:       getEnv("KB_PORT", "8090"),
 		DataDir:    dataDir,
 		DBPath:     getEnv("KB_DB_PATH", dataDir+"/kb.db"),

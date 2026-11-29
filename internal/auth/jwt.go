@@ -12,12 +12,13 @@ import (
 
 // Claims 族谱系统签发的短时身份（SSO）
 type Claims struct {
-	Sub    int64  `json:"sub"`    // 族谱用户 ID
-	Name   string `json:"name"`   // 用户名
-	Role   string `json:"role"`   // 角色（族员/理事/...）
-	Tenant string `json:"tenant"` // 家族空间（预留多租户）
+	Sub     int64  `json:"sub"`           // 族谱用户 ID（本地登录时是 kb_users.id）
+	Name    string `json:"name"`          // 用户名
+	Role    string `json:"role"`          // 角色（族员/理事/...）
+	Tenant  string `json:"tenant"`        // 家族空间（预留多租户）
+	Src     string `json:"src,omitempty"` // 身份来源：zupu(族谱 SSO) / local(知识库账号)；老令牌为空
 	Surname string `json:"surname,omitempty"`
-	Exp    int64  `json:"exp"`
+	Exp     int64  `json:"exp"`
 }
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }

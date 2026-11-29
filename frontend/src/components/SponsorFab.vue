@@ -1,6 +1,6 @@
 <template>
   <div class="sponsor-wrap">
-    <button class="sponsor-fab" type="button" aria-label="赞助作者" @click="visible = true">
+    <button class="sponsor-fab" type="button" aria-label="赞助作者" @click="openManually">
       <span class="sponsor-fab-text">赞 助 作 者</span>
     </button>
 
@@ -35,24 +35,47 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import api from '../api'
 import qrImg from '../assets/wechat-qr.png'
 import rewardImg from '../assets/reward-qr.png'
+
 const visible = ref(false)
 const tab = ref('reward')
 let autoTimer = null
+let manualOpened = false
 
-// 每个浏览器首次进入主界面自动弹一次；谱书路由不会挂载本组件
-onMounted(() => {
+// 记「已看过」：服务端按账号存，失败也不挡用（下次登录最多再弹一次）
+function markSeen() {
+  api.post('/sponsor/seen').catch(() => { /* ignore */ })
+}
+
+// 点右侧按钮：随时可看；主动打开也算已看过，免得下次登录又自动弹
+function openManually() {
+  manualOpened = true
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = null }
+  markSeen()
+  visible.value = true
+}
+
+// 本组件只在已登录时挂载（App.vue: v-if="me"），未登录的登录页既不显示按钮也不弹窗。
+// 是否自动弹由服务端按账号判定：每个账号第一次登录后弹一次，之后换浏览器/换设备都不再弹。
+onMounted(async () => {
+  let show = false
   try {
-    if (localStorage.getItem('zupu_sponsor_shown') === '1') return
+    const { data } = await api.get('/sponsor')
+    show = !!(data && data.show)
   } catch (e) {
-    return // 隐私模式/localStorage 不可用：不弹，不报错
+    return // 未登录 / 旧后端没有此接口：不自动弹，手动按钮仍可用
   }
+  if (!show) return
   autoTimer = setTimeout(() => {
-    try { localStorage.setItem('zupu_sponsor_shown', '1') } catch (e) { /* ignore */ }
+    autoTimer = null
+    if (manualOpened || visible.value) return
+    markSeen()
     visible.value = true
-  }, 800)
+  }, 1200)
 })
+
 onBeforeUnmount(() => { if (autoTimer) clearTimeout(autoTimer) })
 </script>
 

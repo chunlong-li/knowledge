@@ -15,7 +15,7 @@ ENV TZ=Asia/Shanghai
 RUN ln -sf /usr/share/zoneinfo/$TZ /etc/localtime && echo "$TZ" > /etc/timezone
 WORKDIR /app
 COPY --from=backend /app/knowledge .
-COPY frontend/dist ./web
+COPY web ./web
 
 ENV KB_DATA_DIR=/data \
     KB_PORT=8090 \

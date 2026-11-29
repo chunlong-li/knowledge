@@ -108,6 +108,7 @@ func (h *Handler) issue(c *gin.Context, id int64, name, role, source string) {
 		Sub:  id,
 		Name: name,
 		Role: role,
+		Src:  source, // zupu=族谱账号 / local=知识库账号（按账号记的弹窗标记据此区分来源）
 		Exp:  time.Now().Add(7 * 24 * time.Hour).Unix(),
 	})
 	// 同步下发 cookie：Markdown 正文里的 <img src="/upload/..."> 无法附加请求头，

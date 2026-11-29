@@ -28,9 +28,4 @@ docs/bridge-token.txt
 docs/TO-*.md
 *.bak*
 *.bak-*
-
-# 内部协作文档 / 构建产物（不进开源仓库）
-AGENTS.md
-SECURITY-CLEANUP.md
-GITHUB-PREP.md
-/knowledge
+.dict-src/

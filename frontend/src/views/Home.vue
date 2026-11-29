@@ -53,6 +53,7 @@
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
         <el-button @click="load(1)">搜索</el-button>
+        <el-button class="dict-entry-btn" @click="$router.push('/dict')">📖 中华字典</el-button>
         <el-tag v-if="tag" closable type="warning" effect="plain" @close="clearTag">标签：{{ tag }}</el-tag>
         <el-dropdown v-if="canManage" trigger="click" @command="doExport">
           <el-button>导出<el-icon><ArrowDown /></el-icon></el-button>
@@ -65,6 +66,7 @@
         </el-dropdown>
         <div class="spacer" />
         <span v-if="sysSel" class="sys-hint">🔗 族谱系统同步 · 只读</span>
+        <el-button v-if="canEdit" @click="openImport">📥 导入</el-button>
         <el-button v-if="canEdit && !sysSel" @click="docVisible = true">📄 上传文档</el-button>
         <el-button v-if="canEdit && !sysSel" type="primary" @click="openEntry()">＋ 新建知识</el-button>
       </div>
@@ -106,6 +108,41 @@
     <EntryEditor v-model="editorVisible" :entry="editing" :categories="flat"
                  @saved="onSaved" />
 
+    <el-dialog v-model="impVisible" title="导入知识（仅可编辑角色）" width="560px">
+      <el-alert type="info" :closable="false" show-icon
+        title="支持导入本系统「整库导出 / 单条导出」得到的 .zip 或 .md；已有同标题的条目会自动跳过。回收站中的同名条目会询问是否恢复。" />
+      <input ref="impFile" type="file" accept=".zip,.md" class="imp-input" />
+      <div v-if="impResult" class="imp-result">
+        <div>
+          创建 <b>{{ impResult.created }}</b> 条 · 跳过 <b>{{ impResult.skipped }}</b> 条 · 附件 <b>{{ impResult.files }}</b> 个
+          <span v-if="impResult.categories_created">· 新建分类 {{ impResult.categories_created }} 个</span>
+          <span v-if="impResult.dry" class="muted">（预演结果，尚未写入）</span>
+        </div>
+        <div v-if="impResult.created_trashed" class="muted">其中 <b>{{ impResult.created_trashed }}</b> 条按原状态放进回收站</div>
+        <div v-if="impResult.restored">恢复回收站条目 <b>{{ impResult.restored }}</b> 条</div>
+        <div v-if="impResult.skipped_titles && impResult.skipped_titles.length" class="muted">
+          跳过：{{ impResult.skipped_titles.join('、') }}
+        </div>
+        <div v-if="impResult.trashed_conflicts && impResult.trashed_conflicts.length" class="imp-conflict">
+          <div>回收站里有 <b>{{ impResult.trashed_conflicts.length }}</b> 条同名条目：
+            {{ impResult.trashed_conflicts.map(c => c.title).join('、') }}</div>
+          <div class="muted">要「恢复成正式条目」，还是「保留在回收站」（不导入这些，需要时你再去回收站手动恢复）？</div>
+          <div class="imp-conflict-btns">
+            <el-button size="small" type="primary" :loading="impLoading" @click="doImport(false, 'restore')">恢复它们并继续导入</el-button>
+            <el-button size="small" :loading="impLoading" @click="doImport(false, 'skip')">不恢复（保留在回收站）</el-button>
+          </div>
+        </div>
+        <div v-if="impResult.errors && impResult.errors.length" class="imp-err">
+          错误：{{ impResult.errors.join('；') }}
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="impVisible = false">关闭</el-button>
+        <el-button :loading="impLoading" @click="doImport(true)">先检查（预演）</el-button>
+        <el-button type="primary" :loading="impLoading" @click="doImport(false)">开始导入</el-button>
+      </template>
+    </el-dialog>
+
     <DocUpload v-model="docVisible" :categories="tree" @saved="onSaved" />
 
     <el-dialog v-model="catDlg" :title="catForm.id ? '编辑分类' : '新增分类'" width="440px">
@@ -131,13 +168,16 @@
 </template>
 
 <script setup>
-import { ref, computed, inject, onMounted } from 'vue'
+import { ref, computed, inject, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 import { Edit, Delete, Search, Plus, ArrowDown } from '@element-plus/icons-vue'
 import api, { authURL } from '../api'
 import EntryEditor from '../components/EntryEditor.vue'
 import DocUpload from '../components/DocUpload.vue'
 import { plainText } from '../markdown'
+
+const route = useRoute()
 
 const me = inject('kbMe')
 const canEdit = computed(() => me.value?.can_edit)
@@ -170,6 +210,36 @@ async function runSync() {
 
 const editorVisible = ref(false)
 const docVisible = ref(false)
+// 导入（仅可编辑角色；支持导出的 zip / md，重复自动跳过）
+const impVisible = ref(false)
+const impLoading = ref(false)
+const impResult = ref(null)
+const impFile = ref(null)
+function openImport() {
+  impResult.value = null
+  impVisible.value = true
+  nextTick(() => { if (impFile.value) impFile.value.value = '' })
+}
+async function doImport(dry, onTrashed) {
+  const f = impFile.value && impFile.value.files && impFile.value.files[0]
+  if (!f) { ElMessage.warning('请先选择导出的 .zip 或 .md 文件'); return }
+  const fd = new FormData()
+  fd.append('file', f)
+  impLoading.value = true
+  try {
+    const qs = (dry ? '?dry=1' : '?') + (onTrashed ? (dry ? '&' : '') + 'on_trashed=' + onTrashed : '')
+    const { data } = await api.post('/import' + qs, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+    impResult.value = data
+    if (!dry) {
+      ElMessage.success('导入完成：新增 ' + data.created + ' 条，恢复 ' + (data.restored || 0) + ' 条，跳过 ' + data.skipped + ' 条')
+      load(1)
+    }
+  } catch (e) {
+    ElMessage.error(e.message)
+  } finally {
+    impLoading.value = false
+  }
+}
 const editing = ref(null)
 const treeRef = ref(null)
 const catOpen = inject('kbCatOpen', ref(false)) // 移动端：分类抽屉是否展开（标题栏锁头或列表上方按钮触发）
@@ -313,7 +383,21 @@ async function delCat(c) {
   } catch (e) { if (e !== 'cancel') ElMessage.error(e?.message || '') }
 }
 
-onMounted(() => { loadCats(); load(1); loadSync() })
+onMounted(() => {
+  loadCats()
+  const qp = route.query && route.query.q
+  if (qp) q.value = String(qp)
+  load(1)
+  loadSync()
+})
+// 从「选中词 → 搜索 → 在知识库中搜索全部」跳过来时，同一页面也要响应
+watch(() => route.query.q, (v) => {
+  const nv = v ? String(v) : ''
+  if (nv !== q.value) {
+    q.value = nv
+    load(1)
+  }
+})
 </script>
 
 <style scoped>
@@ -349,6 +433,11 @@ onMounted(() => { loadCats(); load(1); loadSync() })
 .badge { background: #f0e7d8; color: #8a6b3b; padding: 1px 8px; border-radius: 10px; }
 .tag { color: #9a8f7b; }
 .muted { color: #b3aa99; }
+.imp-input { display: block; margin: 14px 0 4px; font-size: 13px; }
+.imp-result { margin-top: 10px; padding: 10px 12px; background: #faf7f0; border-radius: 8px; font-size: 13px; line-height: 1.9; }
+.imp-err { color: #c0392b; }
+.imp-conflict { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e6dcc6; color: #8a6b3b; }
+.imp-conflict-btns { margin-top: 8px; }
 .pager { padding-top: 12px; display: flex; justify-content: center; }
 
 :deep(.el-tree-node__content > .el-tree-node__expand-icon) { font-size: 18px; padding: 6px 8px; }

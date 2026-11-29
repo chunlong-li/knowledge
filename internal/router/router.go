@@ -56,6 +56,18 @@ func Setup(cfg *config.Config, h *handler.Handler) *gin.Engine {
 	{
 		kb.GET("/me", h.Me)
 
+		// 赞助弹窗：登录后才查询；每个账号只自动弹一次（服务端记标记）
+		kb.GET("/sponsor", h.Sponsor)
+		kb.POST("/sponsor/seen", h.SponsorSeen)
+
+		// 中华字典（汉字字典，离线内嵌）：登录后可用
+		kb.GET("/dict/meta", h.DictMeta)
+		kb.GET("/dict/char", h.DictChar)
+		kb.GET("/dict/search", h.DictSearch)
+		kb.GET("/dict/words", h.DictWords)
+		kb.GET("/dict/words/meta", h.DictWordsMeta)
+		kb.GET("/dict/lookup", h.DictLookup)
+
 		kb.GET("/categories", h.ListCategories)
 		kb.POST("/categories", h.CreateCategory)
 		kb.PUT("/categories/:id", h.UpdateCategory)
